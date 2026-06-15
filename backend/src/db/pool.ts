@@ -1,19 +1,31 @@
-import { Pool } from "pg";
-import { env } from "../config/env";
+import pg from "pg";
+import { env } from "../config/env.js";
+
+const { Pool } = pg;
 
 export const pool = new Pool({
-  connectionString: env.databaseUrl,
+  connectionString: env.DATABASE_URL,
+  max: 20,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 5_000,
 });
 
-export async function ensureDatabaseReady(): Promise<void> {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS cars (
-      id SERIAL PRIMARY KEY,
-      title TEXT NOT NULL,
-      price NUMERIC(12, 2) NOT NULL,
-      year INTEGER NOT NULL,
-      mileage INTEGER NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-  `);
+export async function query<T extends pg.QueryResultRow = pg.QueryResultRow>(
+  text: string,
+  params?: unknown[],
+): Promise<pg.QueryResult<T>> {
+  return pool.query<T>(text, params);
+}
+
+export async function checkConnection(): Promise<boolean> {
+  try {
+    await query("SELECT 1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function closePool(): Promise<void> {
+  await pool.end();
 }

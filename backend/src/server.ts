@@ -1,22 +1,28 @@
-import { app } from "./app";
-import { env } from "./config/env";
-import { ensureDatabaseReady } from "./db/pool";
+import { buildApp } from "./app.js";
+import { env } from "./config/env.js";
+import { runMigrations } from "./db/migrate.js";
+import { closePool } from "./db/pool.js";
 
-async function bootstrap() {
-  try {
-    await ensureDatabaseReady();
-    console.log("PostgreSQL connection ready.");
-  } catch (error) {
-    console.warn("PostgreSQL is not reachable yet. API will still start.");
-    console.warn(error);
-  }
+async function start() {
+  await runMigrations();
 
-  app.listen(env.port, () => {
-    console.log(`Backend listening on http://localhost:${env.port}`);
-  });
+  const app = await buildApp();
+
+  await app.listen({ port: env.PORT, host: env.HOST });
+  app.log.info(`Rawan.Af API running at http://${env.HOST}:${env.PORT}`);
+
+  const shutdown = async (signal: string) => {
+    app.log.info(`Received ${signal}, shutting down gracefully`);
+    await app.close();
+    await closePool();
+    process.exit(0);
+  };
+
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
 }
 
-bootstrap().catch((error) => {
-  console.error("Failed to start backend:", error);
+start().catch((error) => {
+  console.error("Failed to start server:", error);
   process.exit(1);
 });

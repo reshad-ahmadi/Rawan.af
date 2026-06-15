@@ -1,10 +1,14 @@
-import { Router } from "express";
-import { carsRouter } from "./carsRoutes";
+import type { FastifyPluginAsync } from "fastify";
+import { authRoutes } from "./auth.routes.js";
+import { carRoutes } from "./cars.routes.js";
+import { healthRoutes } from "./health.routes.js";
+import { metaRoutes } from "./meta.routes.js";
+import { userRoutes } from "./users.routes.js";
 
-export const apiRouter = Router();
-
-apiRouter.get("/health", (_req, res) => {
-  res.status(200).json({ status: "ok" });
-});
-
-apiRouter.use("/cars", carsRouter);
+export const apiRoutes: FastifyPluginAsync = async (app) => {
+  await app.register(healthRoutes);
+  await app.register(metaRoutes);
+  await app.register(authRoutes, { prefix: "/auth" });
+  await app.register(carRoutes, { prefix: "/cars" });
+  await app.register(userRoutes);
+};
