@@ -18,6 +18,7 @@ export interface Car {
   status: CarStatus;
   created_at: Date;
   updated_at: Date;
+  images?: CarImage[];
 }
 
 export interface CarImage {

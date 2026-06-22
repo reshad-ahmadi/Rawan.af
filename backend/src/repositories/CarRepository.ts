@@ -93,8 +93,21 @@ export class CarRepository {
 
     const listValues = [...values, limit, offset];
     const { rows } = await query<Car>(
-      `SELECT c.* FROM cars c
+      `SELECT c.*,
+       COALESCE(
+         json_agg(
+           json_build_object(
+             'id', ci.id,
+             'car_id', ci.car_id,
+             'image_url', ci.image_url
+           )
+         ) FILTER (WHERE ci.id IS NOT NULL),
+         '[]'
+       ) AS images
+       FROM cars c
+       LEFT JOIN car_images ci ON c.id = ci.car_id
        WHERE ${where}
+       GROUP BY c.id
        ORDER BY c.created_at DESC
        LIMIT $${listValues.length - 1} OFFSET $${listValues.length}`,
       listValues,
@@ -164,7 +177,22 @@ export class CarRepository {
 
   async listByUser(userId: number): Promise<Car[]> {
     const { rows } = await query<Car>(
-      "SELECT * FROM cars WHERE user_id = $1 ORDER BY created_at DESC",
+      `SELECT c.*,
+       COALESCE(
+         json_agg(
+           json_build_object(
+             'id', ci.id,
+             'car_id', ci.car_id,
+             'image_url', ci.image_url
+           )
+         ) FILTER (WHERE ci.id IS NOT NULL),
+         '[]'
+       ) AS images
+       FROM cars c
+       LEFT JOIN car_images ci ON c.id = ci.car_id
+       WHERE c.user_id = $1
+       GROUP BY c.id
+       ORDER BY c.created_at DESC`,
       [userId],
     );
     return rows;
@@ -222,9 +250,22 @@ export class CarRepository {
 
   async listFavorites(userId: number): Promise<Car[]> {
     const { rows } = await query<Car>(
-      `SELECT c.* FROM favorites f
+      `SELECT c.*,
+       COALESCE(
+         json_agg(
+           json_build_object(
+             'id', ci.id,
+             'car_id', ci.car_id,
+             'image_url', ci.image_url
+           )
+         ) FILTER (WHERE ci.id IS NOT NULL),
+         '[]'
+       ) AS images
+       FROM favorites f
        JOIN cars c ON c.id = f.car_id
+       LEFT JOIN car_images ci ON c.id = ci.car_id
        WHERE f.user_id = $1
+       GROUP BY c.id, f.created_at
        ORDER BY f.created_at DESC`,
       [userId],
     );
